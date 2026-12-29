@@ -15,6 +15,15 @@ const botao = (texto, f, cls = "") => { const b = el("button", texto, { type: "b
 async function painel() { try { const r = await (await caches.open("fq-avisos")).match("painel"); const u = r ? await r.text() : ""; return u.startsWith("https://claude.ai/") ? u : ""; } catch { return ""; } }
 const instalar = () => convite && !instalado() ? botao("Instalar no celular", async () => { const x = convite; convite = null; await x.prompt(); mostra(); }) : null;
 
+// Tocar no ícone leva direto ao Painel. Ao fechar o Painel, esta tela aparece com os avisos. Só vale quando o aplicativo acabou de ser aberto: voltar ou recarregar não reabre.
+async function direto() {
+  if (!instalado() || performance.getEntriesByType("navigation")[0]?.type !== "navigate" || new URLSearchParams(location.search).has("avisos")) return false;
+  const u = await painel(); if (!u) return false;
+  tela("Abrindo o Painel…");
+  if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true })); // antes disso o navegador troca a página em vez de empilhar, e o Voltar não traria a esta tela
+  setTimeout(() => { location.href = new URL(u).origin + new URL(u).pathname; }, 50); setTimeout(mostra, 5000);
+  return true;
+}
 async function mostra() {
   if (ios && !instalado()) return tela("Instale o aplicativo no " + nome, el("p", "No " + nome + ", os avisos só funcionam pelo ícone na Tela de Início."), lista(["Abra esta página no Safari.", "Toque no botão Compartilhar (o quadrado com a seta para cima).", "Escolha “Adicionar à Tela de Início”.", "Abra o Painel FQ pelo ícone novo e volte a este passo."]), el("p", "Precisa do iOS 16.4 ou mais novo.", { class: "su" }));
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return tela("Este navegador não recebe avisos", el("p", ios ? "Atualize o " + nome + " para o iOS 16.4 ou mais novo." : "Abra esta página no Chrome ou no Edge."));
@@ -43,4 +52,4 @@ async function desativa() {
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; mostra(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !ocupado) mostra(); });
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch((x) => { console.warn(x); erro = "O aplicativo não terminou de abrir. Feche e abra de novo."; mostra(); }); navigator.serviceWorker.addEventListener("message", () => mostra()); }
-mostra();
+direto().then((x) => x || mostra(), mostra);
